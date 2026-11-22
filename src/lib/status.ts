@@ -1,0 +1,3 @@
+import type { DbVideo } from "./videos";
+export const STATUS_LABEL: Record<DbVideo["status"], string> = { pending: "Pending", under_review: "Under review", approved: "Published", rejected: "Rejected" };
+export const STATUS_TONE: Record<DbVideo["status"], string> = { approved: "bg-success/10 text-success", pending: "bg-warning/10 text-warning", under_review: "bg-secondary text-muted-foreground", rejected: "bg-destructive/10 text-destructive" };

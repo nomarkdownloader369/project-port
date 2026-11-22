@@ -1,0 +1,31 @@
+- [ ] Build UI-only Monitoring in AI Studio; verify settings, disconnected checks, and desktop/mobile presentation without changing videos.
+- [x] Build Video Assistant UI only inside AI Studio; placeholder selection, non-connected preparation, back navigation, and signed-in desktop/450px/375px layouts verified.
+- [x] Add administrator-only JavWave AI Studio navigation and four placeholder sections; verify administrator and moderator access, mobile/desktop presentation, and regression tests.
+- [x] Build AI Chat UI only within AI Studio: welcome, offline status, temporary local messages, Send/Enter and empty-input handling verified on mobile/desktop; account-access tests pass.
+- [x] Make the header Upload button smaller and neater while retaining 💰.
+- [x] Diagnose Google sign-in: the existing account service enables Google, but the current project has no linked Cloud backend for the managed sign-in helper.
+- [x] Add Google-compliant button branding and recoverable sign-in error feedback.
+- [x] Set up a new account system here with email sign-up and Google sign-in enabled.
+- [x] Save the supplied administrator address securely; existing activation requires a matching confirmed account.
+- [x] Activate the confirmed owner account through existing server-verified owner setup and verify account moderation access and AI Studio on mobile/desktop.
+- [x] Sweep owner access: profile and desktop/mobile navigation plus all Studio sections and logout verified in-browser; sign-in/signup, server verification, role policies/functions inspected; no scheduled jobs found and no further changes needed.
+- [x] Remove trending card frames, preserve compact proportions and autoplay, and check mobile/desktop.
+- [x] Restore exact original colors, repair original thumbnails, refine trending layout, and verify public navigation on mobile/desktop.
+- [x] Import supplied app and preserve navigation and account flows.
+- [x] Redesign publication with a clearer form and embed directly under description.
+- [x] Refine moderation and make administration access discoverable.
+- [x] Redesign viewing page and verify playback controls and layouts.
+- [x] Remove incompatible player sandbox; validate safe embed parsing.
+- [x] Verify pages, mobile layout, and permissions.
+- [x] Fix publication button feedback and account-readiness blocking; regression tests pass.
+- [ ] Verify a real signed-in submission: automatic account sign-in failed because account verification service was unavailable; waiting for preview sign-in.
+- [x] Restore the earlier crimson accent without neon effects.
+- [x] Complete editorial redesign of publication, administration and watching; publication and watching verified on desktop/mobile, 15 regression tests pass.
+- [x] Verify moderation queue with the administrator account (works once the paused backend was resumed).
+- [ ] Original failing host playback: blocked on the original video URL.
+- [x] Administrator account already has admin access.
+- [ ] Existing records/users import: old system only exposes 3 usernames and 0 public videos; full import blocked on an export from the original project.
+- [x] Card-based publish redesign, watch page refresh, removed white separator lines.
+- [x] Make Up next opt-in, with related videos visible by default.
+- [x] Refine profile and publishing presentation without changing account or submission rules.
+- [x] Verify viewing, signed-in profile filters, and filled publishing forms at 375px, 450px, and desktop; all 22 regression tests pass. No test video was published.

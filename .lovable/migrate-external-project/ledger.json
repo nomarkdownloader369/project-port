@@ -1,0 +1,75 @@
+{
+  "source": "code-archive",
+  "capabilities": [
+    {
+      "capability": "application code and routes",
+      "source": "uploaded ZIP",
+      "outcome": "import and improve",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "schema and authorization",
+      "source": "uploaded migrations",
+      "outcome": "migrate to Cloud with protected roles",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "existing records and auth identities",
+      "source": "not included",
+      "outcome": "new Lovable Cloud account system; old system exposed only 3 usernames (bbibo3157, nomarkdownloader, vytioaitools) and 0 public videos",
+      "status": "blocked",
+      "next_action": "Old accounts and private/pending videos need an export from the original project owner; members re-register (same email gives the same username)"
+    },
+    {
+      "capability": "uploaded assets",
+      "source": "four bundled thumbnails",
+      "outcome": "preserve via asset pointers",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "external video providers",
+      "source": "HTTPS embed URLs",
+      "outcome": "preserve compatible embedding",
+      "status": "partially_verified",
+      "next_action": "Original video URL needed for live host verification; test frame and safe parsing verified"
+    },
+    {
+      "capability": "payments, webhooks and schedules",
+      "source": "none detected",
+      "outcome": "not applicable",
+      "status": "not_applicable",
+      "next_action": null
+    },
+    {
+      "capability": "cutover",
+      "source": "unpublished target",
+      "outcome": "no automatic publication",
+      "status": "pending",
+      "next_action": "user publishes when ready"
+    },
+    {
+      "capability": "re-import into new project",
+      "source": "code archive (2026-11-19)",
+      "outcome": "code copied; schema applied to new Lovable Cloud; email + Google sign-in enabled",
+      "status": "verified",
+      "next_action": "ADMIN_EMAIL secret must be set again; sample thumbnail pointers reference the old project's files"
+    },
+    {
+      "capability": "re-import 2026-11-22",
+      "source": "code archive",
+      "outcome": "code copied; schema applied to new Lovable Cloud; email + Google sign-in enabled; 29 tests pass; pages load",
+      "status": "verified",
+      "next_action": "Administrator role must be granted to the owner account after they sign up; existing users/videos need an export"
+    }
+  ],
+  "verification": {
+    "tests": "11 passed",
+    "browser": "Create/read/moderate flow passed; mobile overflow absent; no page errors; role escalation and cross-owner reads denied",
+    "authentication": "New Lovable Cloud: email sign-up (with confirmation) and Google enabled; live Google round-trip not exercised in sandbox",
+    "administrator": "Awaiting chosen real account; no automatic first-user admin",
+    "records": "Existing users and videos not included in source archive"
+  }
+}

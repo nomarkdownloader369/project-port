@@ -1,0 +1,98 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { ArrowUpRight, Check, Sparkles, KeyRound, CheckCircle2, Clock3, ExternalLink, Flag, Film, Loader2, RefreshCw, Search, ShieldCheck, X } from "lucide-react";
+import { toast } from "sonner";
+import { Page } from "@/components/Layout";
+import { AdminAiStudio } from "@/components/AdminAiStudio";
+import { meta } from "@/components/Browse";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { VideoPlayer } from "@/components/VideoPlayer";
+import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
+import { SELECT, timeAgo, type DbVideo } from "@/lib/videos";
+import { STATUS_LABEL, STATUS_TONE } from "@/lib/status";
+import { useServerFn } from "@tanstack/react-start";
+import { analyzeVideo, claimAdmin, type VideoAnalysis } from "@/lib/moderation.functions";
+import t1AssetSrc from "@/assets/thumb1.jpg"; const t1Asset = { url: t1AssetSrc };
+export const Route = createFileRoute("/admin")({ head: () => ({ meta: [...meta("Administration — JavWave", "Manage video submissions, review players and resolve reports in the JavWave moderation studio."), { name: "robots", content: "noindex" }] }), component: Administration });
+type Report = { id: string; reason: string; created_at: string; video_id: string; videos: { title: string } | null };
+const FILTERS = ["pending", "under_review", "approved", "rejected"] as const;
+function Administration() {
+  const { user, isMod, isAdmin, loading } = useAuth();
+  const qc = useQueryClient();
+  const [tab, setTab] = useState<DbVideo["status"] | "reports">("pending");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("oldest");
+  const [range, setRange] = useState("all");
+  const [analyzing, setAnalyzing] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const [claimErr, setClaimErr] = useState("");
+  const analyzeFn = useServerFn(analyzeVideo);
+  const claimFn = useServerFn(claimAdmin);
+  const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [inspect, setInspect] = useState<DbVideo | null>(null);
+  const [rejectIds, setRejectIds] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  const [removeReport, setRemoveReport] = useState<Report | null>(null);
+  const vids = useQuery({ queryKey: ["admin-videos", user?.id], enabled: !!user && isMod, queryFn: async () => { const { data, error } = await supabase.from("videos").select(SELECT).order("created_at", { ascending: true }); if (error) throw error; return (data ?? []) as unknown as DbVideo[]; } });
+  const reports = useQuery({ queryKey: ["admin-reports", user?.id], enabled: !!user && isMod, queryFn: async () => { const { data, error } = await supabase.from("reports").select("id, reason, created_at, video_id, videos(title)").eq("resolved", false).order("created_at", { ascending: false }); if (error) throw error; return (data ?? []) as unknown as Report[]; } });
+  const analyses = useQuery({ queryKey: ["admin-analyses", user?.id], enabled: !!user && isMod, queryFn: async () => { const { data, error } = await supabase.from("video_analyses").select("*"); if (error) throw error; return Object.fromEntries((data ?? []).map(a => [a.video_id, a as unknown as VideoAnalysis])) as Record<string, VideoAnalysis>; } });
+  async function runAnalysis(id: string) {
+    setAnalyzing(id);
+    try { await analyzeFn({ data: { videoId: id } }); await qc.invalidateQueries({ queryKey: ["admin-analyses"] }); toast.success("AI analysis ready"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Analysis failed"); } finally { setAnalyzing(null); }
+  }
+  async function claim() {
+    setClaiming(true); setClaimErr("");
+    try { await claimFn(); toast.success("Administrator access granted"); window.location.reload(); }
+    catch (e) { const m = e instanceof Error ? e.message : "Verification failed"; setClaimErr(m); toast.error(m); } finally { setClaiming(false); }
+  }
+  const since = range === "all" ? 0 : Date.now() - Number(range) * 86400000;
+  const rows = vids.data ?? [];
+  const list = rows.filter(v => v.status === tab && new Date(v.created_at).getTime() >= since && `${v.title} ${v.profiles?.username ?? ""} ${v.category}`.toLowerCase().includes(search.toLowerCase())).sort((a,b) => sort === "oldest" ? a.created_at.localeCompare(b.created_at) : b.created_at.localeCompare(a.created_at));
+  async function refresh() { await Promise.all([qc.invalidateQueries({ queryKey: ["admin-videos"] }), qc.invalidateQueries({ queryKey: ["admin-reports"] }), qc.invalidateQueries({ queryKey: ["approved"] }), qc.invalidateQueries({ queryKey: ["my-videos"] }), qc.invalidateQueries({ queryKey: ["video"] })]); }
+  async function status(ids: string[], next: DbVideo["status"], rejectionReason?: string) {
+    setBusy(true);
+    try { const { error } = await supabase.from("videos").update({ status: next, rejection_reason: rejectionReason || null }).in("id", ids); if (error) throw error; await refresh(); setSelected([]); setRejectIds([]); setInspect(null); toast.success(next === "approved" ? "Video published" : "Review status updated"); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Update failed"); } finally { setBusy(false); }
+  }
+  async function resolve(r: Report, remove = false) {
+    setBusy(true);
+    try {
+      if (remove) { const { error } = await supabase.from("videos").update({ status: "rejected", rejection_reason: "Removed after report: " + r.reason }).eq("id", r.video_id); if (error) throw error; }
+      const query = supabase.from("reports").update({ resolved: true });
+      const { error } = await (remove ? query.eq("video_id", r.video_id) : query.eq("id", r.id));
+      if (error) throw error; await refresh(); setRemoveReport(null); toast.success("Report resolved");
+    } catch(error) { toast.error(error instanceof Error ? error.message : "Action failed"); } finally { setBusy(false); }
+  }
+  if (loading) return <Page><div className="studio-empty"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></div></Page>;
+  if (!user || !isMod) return <Page><div className="admin-access"><ShieldCheck className="mx-auto mb-5 h-12 w-12 text-primary" /><p className="studio-eyebrow mb-3">JAVWAVE ADMINISTRATION</p><h1 className="studio-title">Administration<span className="editorial-period">.</span></h1><p className="mt-3 text-sm text-muted-foreground">Only an administrator or moderator can review user videos. Your account has not been assigned this permission.</p>{user ? <div className="mt-8 rounded-lg border border-border bg-surface p-5 text-left"><p className="flex items-center gap-2 text-sm font-bold"><KeyRound className="h-4 w-4 text-primary" />Owner setup</p><p className="mt-2 text-xs text-muted-foreground">If you are the site owner, verify this account. Access is granted only when your confirmed email matches the administrator email saved in the app settings.</p><Button className="mt-4 w-full" variant="studio" disabled={claiming} onClick={() => void claim()}>{claiming ? <Loader2 className="animate-spin" /> : <ShieldCheck />}Verify & activate administrator</Button>{claimErr && <p role="alert" className="mt-3 text-xs text-destructive">{claimErr}</p>}</div> : <Button asChild variant="studio" className="mt-6"><Link to="/login">Log in<ArrowUpRight /></Link></Button>}</div></Page>;
+  return <Page><div className="moderation-shell"><div className="workspace-heading"><div><p className="studio-eyebrow mb-3 flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5" />ADMINISTRATION</p><h1 className="studio-title">Video moderation<span className="editorial-period">.</span></h1></div><div className="flex gap-2"><Button variant="outline" size="icon" aria-label="Refresh submissions" title="Refresh submissions" disabled={busy || vids.isFetching} onClick={() => void refresh()}><RefreshCw className={vids.isFetching ? "animate-spin" : ""} /></Button><Button asChild variant="studio"><Link to="/upload"><Film />Publish video</Link></Button></div></div>
+    <div className="moderation-workspace"><aside className="moderation-sidebar"><p className="studio-eyebrow mb-4">REVIEW QUEUES</p><div className="moderation-navigation" role="tablist" aria-label="Moderation status">{[...FILTERS, "reports" as const].map(k => <Button key={k} variant="ghost" role="tab" aria-selected={tab === k} data-active={tab === k} className="studio-tab shrink-0 gap-2 px-3 py-3" onClick={() => { setTab(k); setSelected([]); }}>{k === "reports" ? "Reports" : STATUS_LABEL[k]}<span className="rounded bg-secondary px-1.5 text-[10px] text-subtle">{k === "reports" ? reports.data?.length ?? 0 : rows.filter(v => v.status === k).length}</span></Button>)}</div><div className="moderation-sidebar-footer"><ShieldCheck className="h-4 w-4 text-success" /><span>Moderator workspace</span></div></aside><div className="min-w-0"><div className="moderation-stats">{[["pending", "Awaiting review", Clock3], ["under_review", "In review", Film], ["approved", "Published videos", CheckCircle2], ["reports", "Open reports", Flag]].map(([key, label, Icon]) => { const I = Icon as typeof Film; return <div className="moderation-stat" key={String(key)}><div className="flex items-center justify-between"><p className="text-xs text-subtle">{String(label)}</p><I className={`h-4 w-4 ${key === "approved" ? "text-success" : key === "reports" ? "text-warning" : "text-subtle"}`} /></div><p className="mt-3 text-3xl font-bold">{key === "reports" ? reports.data?.length ?? 0 : rows.filter(v => v.status === key).length}</p></div>; })}</div>
+
+    {user && isAdmin && <AdminAiStudio />}
+    <div className="moderation-toolbar"><div className="relative w-full sm:max-w-sm"><Search className="absolute left-3 top-3.5 h-4 w-4 text-subtle" /><input aria-label="Search submissions" className="studio-field !pl-10" placeholder={tab === "reports" ? "Search reports…" : "Search videos or creators…"} value={search} onChange={e => setSearch(e.target.value)} /></div>{tab !== "reports" && <div className="moderation-filters"><select aria-label="Submission date" className="studio-field !w-auto" value={range} onChange={e => setRange(e.target.value)}><option value="all">Any date</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select><select aria-label="Sort submissions" className="studio-field !w-auto" value={sort} onChange={e => setSort(e.target.value)}><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></div>}</div>
+    {(vids.error || reports.error) && <p role="alert" className="mb-5 text-sm text-destructive">Unable to load the review queue. Please refresh.</p>}
+    {selected.length > 0 && <div className="mb-5 flex flex-wrap items-center gap-3 border-y border-border py-3"><span className="mr-auto text-sm">{selected.length} selected</span><Button size="sm" variant="success" disabled={busy} onClick={() => void status(selected, "approved")}><Check />Approve selected</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => { setReason(""); setRejectIds(selected); }}><X />Reject</Button><Button variant="ghost" size="icon" aria-label="Clear selection" onClick={() => setSelected([])}><X /></Button></div>}
+    {tab === "reports" ? reports.isLoading ? <div className="studio-empty">Loading reports…</div> : <ul className="space-y-3">{reports.data?.filter(r => `${r.reason} ${r.videos?.title ?? ""}`.toLowerCase().includes(search.toLowerCase())).map(r => <li key={r.id} className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface p-5"><Flag className="h-5 w-5 text-warning" /><div className="min-w-0 flex-1"><Link to="/video/$id" params={{ id: r.video_id }} className="font-bold">{r.videos?.title ?? "Video"}</Link><p className="mt-2 break-words text-sm text-muted-foreground">{r.reason}</p><p className="mt-2 text-xs text-subtle">{timeAgo(r.created_at)}</p></div><Button variant="outline" size="sm" disabled={busy} onClick={() => void resolve(r)}>Dismiss</Button><Button variant="destructive" size="sm" disabled={busy} onClick={() => setRemoveReport(r)}>Remove video</Button></li>)}{!reports.data?.length && <div className="studio-empty"><CheckCircle2 className="mx-auto mb-4 h-8 w-8 text-success" />No open reports</div>}</ul> : vids.isLoading ? <div className="studio-empty">Loading submissions…</div> : !list.length ? <div className="studio-empty"><CheckCircle2 className="mx-auto mb-4 h-9 w-9 text-subtle" /><h2 className="font-semibold text-foreground">{search ? "No matching submissions" : "You're all caught up"}</h2><p className="mt-2 text-sm">{search ? "Try a different search." : "No videos in this queue."}</p></div> : <ul>{list.map(v => <li key={v.id} className="moderation-row"><input type="checkbox" aria-label={`Select ${v.title}`} checked={selected.includes(v.id)} onChange={e => setSelected(e.target.checked ? [...selected,v.id] : selected.filter(id => id !== v.id))} className="h-4 w-4 accent-primary" /><img src={v.thumbnail_url || t1Asset.url} alt="" className="aspect-video w-full rounded-md object-cover" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className={`rounded px-2 py-1 text-[10px] font-bold ${STATUS_TONE[v.status]}`}>{STATUS_LABEL[v.status]}</span><span className="text-[10px] text-subtle">{v.quality}</span>{<AiBadge a={analyses.data?.[v.id]} />}</div><h2 className="mt-2 break-words text-sm font-bold">{v.title}</h2><p className="mt-1 text-xs text-subtle">{v.profiles?.username ?? "member"} · {v.category} · {timeAgo(v.created_at)}</p></div><div className="row-actions flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={analyzing === v.id} onClick={() => void runAnalysis(v.id)}>{analyzing === v.id ? <Loader2 className="animate-spin" /> : <Sparkles />}{analyses.data?.[v.id] ? "Re-analyze" : "AI analyze"}</Button><Button variant="studio" size="sm" onClick={() => setInspect(v)}>Review video<ArrowUpRight /></Button>{v.status !== "approved" && <Button variant="success" size="sm" disabled={busy} onClick={() => void status([v.id], "approved")}><Check />Approve</Button>}{v.status !== "rejected" && <Button variant="destructive" size="sm" disabled={busy} onClick={() => { setReason(""); setRejectIds([v.id]); }}><X />Reject</Button>}</div></li>)}</ul>}
+    </div></div><Dialog open={!!inspect} onOpenChange={open => { if (!open) setInspect(null); }}><DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>{inspect?.title}</DialogTitle><DialogDescription>{inspect?.profiles?.username ?? "member"} · {inspect?.category} · {inspect?.quality}</DialogDescription></DialogHeader>{inspect && <><div className="aspect-video overflow-hidden rounded-md"><VideoPlayer url={inspect.embed_url} /></div><p className="whitespace-pre-line break-words text-sm text-muted-foreground">{inspect.description || "No description supplied."}</p><AiPanel a={analyses.data?.[inspect.id]} busy={analyzing === inspect.id} onRun={() => void runAnalysis(inspect.id)} /><Button asChild variant="outline" size="sm"><a href={inspect.embed_url} target="_blank" rel="noopener noreferrer"><ExternalLink />Open original player</a></Button><div className="flex flex-wrap gap-2 border-t border-border pt-4"><Button variant="success" disabled={busy} onClick={() => void status([inspect.id], "approved")}><Check />Approve & publish</Button><Button variant="outline" disabled={busy} onClick={() => void status([inspect.id], "under_review")}><Clock3 />Under review</Button><Button variant="destructive" disabled={busy} onClick={() => { setReason(""); setRejectIds([inspect.id]); setInspect(null); }}><X />Reject</Button></div></>}</DialogContent></Dialog>
+    <Dialog open={rejectIds.length > 0} onOpenChange={open => { if (!open && !busy) setRejectIds([]); }}><DialogContent><DialogHeader><DialogTitle>Reject {rejectIds.length === 1 ? "submission" : `${rejectIds.length} submissions`}?</DialogTitle><DialogDescription>The creator can see your rejection reason.</DialogDescription></DialogHeader><label><span className="studio-label">Reason (optional)</span><textarea className="studio-field" maxLength={1000} rows={3} value={reason} onChange={e => setReason(e.target.value)} /></label><div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={() => setRejectIds([])}>Cancel</Button><Button variant="destructive" disabled={busy} onClick={() => void status(rejectIds, "rejected", reason)}>{busy && <Loader2 className="animate-spin" />}Reject submission</Button></div></DialogContent></Dialog>
+    <Dialog open={!!removeReport} onOpenChange={open => { if (!open && !busy) setRemoveReport(null); }}><DialogContent><DialogHeader><DialogTitle>Remove reported video?</DialogTitle><DialogDescription>The video will no longer be publicly visible. Related reports will be resolved.</DialogDescription></DialogHeader><div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={() => setRemoveReport(null)}>Cancel</Button><Button variant="destructive" disabled={busy} onClick={() => { if (removeReport) void resolve(removeReport,true); }}>Remove video</Button></div></DialogContent></Dialog>
+  </div></Page>;
+}
+
+const REC: Record<string, string> = { approve: "Suggests approve", review: "Needs human review", reject: "Suggests reject" };
+const LEVEL: Record<string, string> = { ok: "text-success", warn: "text-warning", risk: "text-destructive", low: "text-success", medium: "text-warning", high: "text-destructive" };
+function AiBadge({ a }: { a: VideoAnalysis | undefined }) {
+  if (!a) return null;
+  return <span className={`flex items-center gap-1 rounded bg-secondary px-2 py-1 text-[10px] font-bold ${LEVEL[a.risk_level]}`}><Sparkles className="h-3 w-3" />AI · {a.risk_level} risk</span>;
+}
+function AiPanel({ a, busy, onRun }: { a: VideoAnalysis | undefined; busy: boolean; onRun: () => void }) {
+  return <section className="rounded-lg border border-border bg-surface p-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-bold"><Sparkles className="h-4 w-4 text-primary" />AI review assistant</h3><Button size="sm" variant="outline" disabled={busy} onClick={onRun}>{busy ? <Loader2 className="animate-spin" /> : <RefreshCw />}{a ? "Re-analyze" : "Analyze video"}</Button></div>
+    {a ? <div className="mt-3 space-y-3"><div className="flex flex-wrap gap-2 text-xs"><span className={`rounded bg-secondary px-2 py-1 font-bold ${LEVEL[a.risk_level]}`}>Risk: {a.risk_level}</span><span className="rounded bg-secondary px-2 py-1 font-bold">{REC[a.recommendation]}</span><span className="px-1 py-1 text-subtle">{timeAgo(a.created_at)}</span></div><p dir="auto" className="text-sm leading-relaxed">{a.summary}</p><ul className="space-y-2">{a.signals.map((s, i) => <li key={i} dir="auto" className="flex gap-2 text-xs"><span className={`mt-1 h-2 w-2 shrink-0 rounded-full bg-current ${LEVEL[s.level]}`} /><span><b>{s.label}</b> — <span className="text-muted-foreground">{s.detail}</span></span></li>)}</ul><p className="text-[11px] text-subtle">Based on the title, description, tags and player host. The final decision is yours.</p></div> : <p className="mt-2 text-xs text-muted-foreground">Get a summary and risk signals to support your decision.</p>}
+  </section>;
+}
