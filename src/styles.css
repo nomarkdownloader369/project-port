@@ -423,6 +423,41 @@
 .javwave-chat-composer { flex-shrink: 0; padding: 12px 16px 16px; border-top: 1px solid var(--border); }
 .javwave-chat-composer [data-slot=input-group] { background: var(--surface); }
 .javwave-chat-composer textarea { min-height: 72px; max-height: 140px; font-size: 14px; }
+/* Disconnected Automation workspace */
+.studio-automation { min-width: 0; }
+.automation-heading, .automation-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.automation-heading { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.automation-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 18px; border-bottom: 1px solid var(--border); }
+.automation-summary > div { padding-inline: 18px; border-right: 1px solid var(--border); min-width: 0; }
+.automation-summary > div:first-child { padding-left: 0; }
+.automation-summary > div:last-child { border: 0; }
+.automation-summary dt { font-size: 11px; color: var(--subtle); }
+.automation-summary dd { margin-top: 6px; font-size: 18px; font-weight: 700; }
+.automation-section-heading { padding-block: 16px; }
+.automation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.automation-task { min-width: 0; display: flex; flex-direction: column; padding: 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.automation-task-heading { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; }
+.automation-task-heading > svg, .automation-task-heading > button { margin-top: 3px; }
+.automation-task-details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr); gap: 16px; margin-top: 16px; margin-bottom: 14px; }
+.automation-task-details > label > span, .automation-task-details > div > span, .automation-action > span { display: block; font-size: 11px; color: var(--subtle); }
+.automation-task .studio-field { margin-top: 6px; min-height: 34px; padding: 6px 8px; font-size: 12px; background: var(--background); }
+.automation-action { display: block; margin-bottom: 14px; }
+.automation-task-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); }
+.automation-task-footer > button { font-size: 11px; padding-inline: 8px; }
+.automation-safety { display: flex; align-items: flex-start; gap: 8px; padding-block: 16px; font-size: 12px; line-height: 1.6; color: var(--muted-foreground); }
+.automation-history { border-top: 1px solid var(--border); }
+.automation-history-empty { padding: 24px 12px; text-align: center; border-block: 1px dashed var(--border); font-size: 12px; color: var(--muted-foreground); }
+.automation-history-list { max-height: 280px; overflow-y: auto; }
+.automation-history-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding-block: 14px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.automation-notice { min-height: 38px; padding-top: 12px; font-size: 11px; line-height: 1.6; color: var(--subtle); }
+@media (max-width: 640px) {
+  .automation-grid { grid-template-columns: minmax(0, 1fr); }
+  .automation-summary > div { padding-inline: 10px; }
+  .automation-summary dd { font-size: 15px; }
+  .automation-summary dd > span { display: block; margin-left: 0; margin-top: 2px; }
+  .automation-task-heading { min-height: 0; }
+  .automation-history-row { gap: 8px; }
+}
 @media (max-width: 640px) {
   .javwave-chat { height: 520px; max-height: 78dvh; }
   .javwave-chat-heading { padding: 10px 12px; }
