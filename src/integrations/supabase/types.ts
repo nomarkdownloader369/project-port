@@ -128,6 +128,8 @@ export type Database = {
       }
       videos: {
         Row: {
+          approved_at: string | null
+          approved_by: string | null
           category: string
           created_at: string
           description: string
@@ -144,6 +146,8 @@ export type Database = {
           views: number
         }
         Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
           category: string
           created_at?: string
           description?: string
@@ -160,6 +164,8 @@ export type Database = {
           views?: number
         }
         Update: {
+          approved_at?: string | null
+          approved_by?: string | null
           category?: string
           created_at?: string
           description?: string
@@ -190,6 +196,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      approve_videos: { Args: { _video_ids: string[] }; Returns: number }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

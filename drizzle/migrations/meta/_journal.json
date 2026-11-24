@@ -15,6 +15,13 @@
       "when": 1795337964726,
       "tag": "0001_probe_types",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795486216034,
+      "tag": "0002_admin_only_video_approval",
+      "breakpoints": true
     }
   ]
 }

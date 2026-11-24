@@ -83,3 +83,16 @@ export const claimAdmin = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
+export const approveVideoIdsSchema = z.object({ videoIds: z.array(z.string().uuid()).min(1).max(100) });
+
+export const approveVideos = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => approveVideoIdsSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: isAdmin, error: roleErr } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (roleErr || isAdmin !== true) throw new Error("Only an administrator can approve and publish videos.");
+    const { data: count, error } = await context.supabase.rpc("approve_videos", { _video_ids: data.videoIds });
+    if (error) throw new Error("Approval failed. Please try again.");
+    return { approved: count ?? 0 };
+  });
