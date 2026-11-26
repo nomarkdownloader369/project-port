@@ -84,7 +84,7 @@ export const claimAdmin = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const approveVideoIdsSchema = z.object({ videoIds: z.array(z.string().uuid()).min(1).max(100) });
+export const approveVideoIdsSchema = z.object({ videoIds: z.array(z.string().uuid()).length(1) });
 
 export const approveVideos = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

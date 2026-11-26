@@ -1,3 +1,4 @@
+- [ ] Verify administrator-only individual publishing, database bypass protection, approval records, and retained moderation workflows.
 - [x] Build UI-only Automation inside AI Studio; local toggles, visibility confirmation, disconnected history, admin flow and desktop/450px/375px layouts verified; 18 regression tests pass.
 - [ ] Build UI-only Monitoring in AI Studio; verify settings, disconnected checks, and desktop/mobile presentation without changing videos.
 - [x] Build Video Assistant UI only inside AI Studio; placeholder selection, non-connected preparation, back navigation, and signed-in desktop/450px/375px layouts verified.

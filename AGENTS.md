@@ -11,6 +11,7 @@
 
 - Keep the supplied TanStack routes and external video hosting flow; preserve existing public URLs during UI changes.
 - Store video submissions and moderation in Lovable Cloud with database-enforced roles; never make the first signup an administrator.
+- Route individual approvals through the authenticated approveVideos server action and guarded database RPC; database triggers block direct publication and protect approver timestamps while retaining non-publishing moderator transitions.
 - Parse embed submissions into a public HTTPS URL only; never render pasted HTML or scripts.
 - Render external player documents without an app-added sandbox because supported hosts reject it; retain origin isolation, fixed permissions, and an original-player link.
 - Keep shared status metadata in a browser-safe library rather than importing route modules from other routes.
