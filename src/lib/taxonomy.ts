@@ -1,0 +1,2 @@
+// Stable identifiers already used by existing video records and category routes.
+export const CATEGORIES = ["Japanese", "JAV", "Uncensored", "HD", "1080p", "2K", "4K", "New", "Popular", "Trending"] as const;

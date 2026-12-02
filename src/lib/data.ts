@@ -7,7 +7,7 @@ const t3 = a3.url;
 import a4Src from "@/assets/thumb4.jpg"; const a4 = { url: a4Src };
 const t4 = a4.url;
 
-export type Quality = "1080p" | "2K" | "4K";
+export type Quality = "1080p" | "2K" | "4K" | "Unknown";
 export type Video = {
   id: string;
   title: string;
@@ -21,9 +21,8 @@ export type Video = {
   tags: string[];
 };
 
-export const CATEGORIES = [
-  "Japanese", "JAV", "Uncensored", "HD", "1080p", "2K", "4K", "New", "Popular", "Trending",
-];
+import { CATEGORIES as CATEGORY_IDS } from "./taxonomy";
+export const CATEGORIES: string[] = [...CATEGORY_IDS];
 
 const thumbs = [t1, t2, t3, t4];
 const titles = [

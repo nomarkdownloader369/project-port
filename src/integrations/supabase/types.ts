@@ -20,6 +20,7 @@ export type Database = {
           id: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id: string
@@ -41,6 +42,7 @@ export type Database = {
           user_id: string
           video_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -73,6 +75,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -92,17 +95,18 @@ export type Database = {
           model: string
           recommendation: string
           risk_level: string
-          signals: Json
+          signals: NonNullable<Json>
           summary: string
           video_id: string
         }
+        ComputedFields: never
         Insert: {
           analyzed_by: string
           created_at?: string
           model?: string
           recommendation?: string
           risk_level?: string
-          signals?: Json
+          signals?: NonNullable<Json>
           summary?: string
           video_id: string
         }
@@ -112,13 +116,88 @@ export type Database = {
           model?: string
           recommendation?: string
           risk_level?: string
-          signals?: Json
+          signals?: NonNullable<Json>
           summary?: string
           video_id?: string
         }
         Relationships: [
           {
             foreignKeyName: "video_analyses_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: true
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      video_preparation_drafts: {
+        Row: {
+          attempt_token: string | null
+          cloudfam_file_code: string | null
+          cloudfam_file_id: number
+          created_at: string
+          error: string | null
+          id: string
+          last_attempt_at: string | null
+          metadata: NonNullable<Json>
+          original_filename: string
+          playback_url: string | null
+          prepared_by: string
+          primary_language: string
+          source_metadata: NonNullable<Json>
+          status: string
+          thumbnail_url: string | null
+          updated_at: string
+          verified_quality: string | null
+          version: number
+          video_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_token?: string | null
+          cloudfam_file_code?: string | null
+          cloudfam_file_id: number
+          created_at?: string
+          error?: string | null
+          id?: string
+          last_attempt_at?: string | null
+          metadata?: NonNullable<Json>
+          original_filename: string
+          playback_url?: string | null
+          prepared_by: string
+          primary_language?: string
+          source_metadata?: NonNullable<Json>
+          status?: string
+          thumbnail_url?: string | null
+          updated_at?: string
+          verified_quality?: string | null
+          version?: number
+          video_id?: string | null
+        }
+        Update: {
+          attempt_token?: string | null
+          cloudfam_file_code?: string | null
+          cloudfam_file_id?: number
+          created_at?: string
+          error?: string | null
+          id?: string
+          last_attempt_at?: string | null
+          metadata?: NonNullable<Json>
+          original_filename?: string
+          playback_url?: string | null
+          prepared_by?: string
+          primary_language?: string
+          source_metadata?: NonNullable<Json>
+          status?: string
+          thumbnail_url?: string | null
+          updated_at?: string
+          verified_quality?: string | null
+          version?: number
+          video_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_preparation_drafts_video_id_fkey"
             columns: ["video_id"]
             isOneToOne: true
             referencedRelation: "videos"
@@ -145,6 +224,7 @@ export type Database = {
           user_id: string
           views: number
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -205,10 +285,19 @@ export type Database = {
         Returns: boolean
       }
       increment_views: { Args: { _video_id: string }; Returns: undefined }
+      manage_video_preparation: {
+        Args: { _action: string; _payload: Json }
+        Returns: Json
+      }
+      preparation_valid_url: { Args: { _url: string }; Returns: boolean }
+      preparation_validate_metadata: {
+        Args: { _metadata: Json }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
-      video_quality: "1080p" | "2K" | "4K"
+      video_quality: "1080p" | "2K" | "4K" | "Unknown"
       video_status: "pending" | "under_review" | "approved" | "rejected"
     }
     CompositeTypes: {
@@ -338,7 +427,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "moderator", "user"],
-      video_quality: ["1080p", "2K", "4K"],
+      video_quality: ["1080p", "2K", "4K", "Unknown"],
       video_status: ["pending", "under_review", "approved", "rejected"],
     },
   },

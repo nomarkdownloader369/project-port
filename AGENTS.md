@@ -30,6 +30,10 @@
 
 - Keep AI Studio browser-only inside the existing admin dashboard, mounted only after the existing role lookup confirms admin; moderators retain moderation without Studio access.
 - Compose AI Chat with AI Elements and temporary component-local messages; no model calls or persistence are connected until requested.
-- Keep CloudFam access in admin-checked authenticated server functions using a server-only fixed GET /files client and CLOUDFAM_API_KEY; return validated file metadata only, never provider errors or credentials, and keep preparation disconnected so reading cannot mutate files or publish videos.
+- Keep CloudFam access in admin-checked authenticated server functions using a server-only fixed GET /files client and CLOUDFAM_API_KEY; return validated file metadata only, never provider errors or credentials, and keep listing read-only so it cannot mutate files or publish videos.
 - Keep Monitoring settings and check feedback component-local inside AI Studio; disconnected checks never alter video visibility or deletion state, preventing preview controls from performing real actions.
 - Keep Automation state and history component-local inside AI Studio; visibility-mode enabling requires confirmation and preview checks only log blocked execution, so no scheduling or content mutations occur.
+
+- Keep preparation in admin-only RPC-backed JSONB drafts with atomic claim/save/submit, optimistic versions, and append-only translations; this prevents races, duplicates, and manual-edit loss.
+- Generate preparation text through the supported Gateway SDK in the existing server-only Gateway module; moderation analysis remains unchanged and no second credential configuration is introduced.
+- Preserve unknown source quality using an additive enum value instead of inheriting the legacy resolution default; filename metadata does not verify resolution.
