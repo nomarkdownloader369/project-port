@@ -45,8 +45,12 @@ export const prepareCloudFamFile = createServerFn({ method: "POST" }).middleware
       const draft = draftSchema.parse(existing);
       if (draft.video_id || !data.confirmed || locales.every(locale => draft.metadata.some(l => l.locale === locale))) return { ok: true as const, draft, existing: true };
     }
-    const draft = await action(context.supabase, "claim", { file_id: file.id, file_code: file.short_url_id, filename: file.original_filename,
-      source: { id: file.id, original_filename: file.original_filename, file_size_bytes: file.file_size_bytes, uploaded_at: file.uploaded_at, status: file.status }, confirmed: data.confirmed });
+    const { data: claim, error: claimError } = await context.supabase.rpc("claim_video_preparation", { _payload: { file_id: file.id, file_code: file.short_url_id, filename: file.original_filename,
+      source: { id: file.id, original_filename: file.original_filename, file_size_bytes: file.file_size_bytes, uploaded_at: file.uploaded_at, status: file.status, page: data.page }, confirmed: data.confirmed } });
+    if (claimError) throw new Error(claimError.code === "54000" ? "Preparation limit reached. Wait one minute." : "A preparation may already be running. Reload drafts before retrying.");
+    const claimed = z.object({ claimed: z.boolean(), draft: draftSchema }).parse(claim);
+    const draft = claimed.draft;
+    if (!claimed.claimed) return { ok: true as const, draft, existing: true };
     if (draft.video_id || draft.status !== "processing" || !draft.attempt_token) return { ok: true as const, draft, existing: true };
     const missing = locales.filter(locale => !draft.metadata.some(l => l.locale === locale));
     const { generatePreparationMetadata, preparationFailure } = await import("./ai-gateway.server");

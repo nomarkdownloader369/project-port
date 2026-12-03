@@ -1,0 +1,13 @@
+import { beforeEach, expect, it, vi } from "vitest";
+const mocks=vi.hoisted(()=>({stream:vi.fn()}));
+vi.mock("@lovable.dev/ai-gateway",()=>({streamResponse:mocks.stream,GatewayError:class extends Error{}}));
+import { generatePreparationMetadata, PreparationFailure } from "@/lib/ai-gateway.server";
+import { language, sourceFile } from "./preparation-fixtures";
+function output(locales:string[]) {return JSON.stringify({languages:locales.map(code=>{const {status,...l}=language(code);return l;})});}
+function events(text:string,complete=true){return (async function*(){yield {type:"response.output_text.delta",delta:text};if(complete)yield {type:"response.completed"};})();}
+beforeEach(()=>mocks.stream.mockReset());
+it("streams strict bilingual metadata from real file fields only",async()=>{mocks.stream.mockResolvedValue(events(output(["en","ar"])));expect(await generatePreparationMetadata(sourceFile,["en","ar"])).toEqual([language(),language("ar")]);const payload=mocks.stream.mock.calls[0]?.[0];expect(payload.model).toBe("openai/gpt-6-astra");expect(payload.text.format).toMatchObject({type:"json_schema",strict:true});expect(JSON.parse(payload.input)).toEqual({locales:["en","ar"],source:{file_id:1042,original_filename:"archive.mp4",file_size_bytes:1000,uploaded_at:"2026-12-02",status:"active"}});expect(payload.instructions).toContain("NOT watched");expect(payload).not.toHaveProperty("apiKey");expect(payload.input).not.toContain("download_url");});
+it("generates an additional language through the same contract",async()=>{mocks.stream.mockResolvedValue(events(output(["es"])));expect(await generatePreparationMetadata(sourceFile,["es"])).toEqual([language("es")]);});
+it.each(["{}",output(["en","en"]),output(["en","fr"])])("rejects malformed or wrong-language output",async text=>{mocks.stream.mockResolvedValue(events(text));await expect(generatePreparationMetadata(sourceFile,["en","ar"])).rejects.toBeInstanceOf(PreparationFailure);});
+it("does not replay an incomplete stream",async()=>{mocks.stream.mockResolvedValue(events(output(["en","ar"]),false));await expect(generatePreparationMetadata(sourceFile,["en","ar"])).rejects.toMatchObject({stopBatch:true});expect(mocks.stream).toHaveBeenCalledTimes(1);});
+it("handles provider refusal without generating another request",async()=>{mocks.stream.mockResolvedValue((async function*(){yield {type:"response.refusal.delta",delta:"refused"};yield {type:"response.completed"};})());await expect(generatePreparationMetadata(sourceFile,["en","ar"])).rejects.toMatchObject({stopBatch:true});expect(mocks.stream).toHaveBeenCalledTimes(1);});

@@ -1,0 +1,15 @@
+import { expect, it } from "vitest";
+import { localeSchema, metadataSchema, mergeMissing, optionalUrl, prepareInputSchema, runSequential, saveDraftSchema, validateSubmission } from "@/lib/preparation";
+import { language, draftFixture } from "./preparation-fixtures";
+it("validates English and Arabic independently",()=>expect(metadataSchema.parse([language(),language("ar")])).toHaveLength(2));
+it.each(["es","fr","de","ja","pt","pt-BR","zh-Hant-TW"])("allows future locale %s",locale=>expect(localeSchema.safeParse(locale).success).toBe(true));
+it.each(["EN","a","../../en","en<script>","english"])("rejects invalid locale %s",locale=>expect(localeSchema.safeParse(locale).success).toBe(false));
+it("rejects duplicate locales and non-taxonomy categories",()=>{expect(metadataSchema.safeParse([language(),language()]).success).toBe(false);expect(metadataSchema.safeParse([{...language(),category_id:"Invented"}]).success).toBe(false);});
+it("preserves every existing translation and manual edit when adding generated languages",()=>{const edited={...language(),title:"My original title",status:"edited" as const};expect(mergeMissing([edited,language("ar")],[{...language(),title:"Replacement"},language("ar"),language("es")])).toEqual([edited,language("ar"),language("es")]);});
+it.each(["javascript:alert(1)","https://127.0.0.1/player","http://host.com/player","<iframe src='https://host.com/player'></iframe>","https://user:pass@host.com/player"])("rejects unsafe playback or thumbnail %s",url=>expect(optionalUrl.safeParse(url).success).toBe(false));
+it("requires an English category and a playback URL before review",()=>{expect(()=>validateSubmission(draftFixture)).toThrow();expect(()=>validateSubmission({...draftFixture,playback_url:"https://player.host.com/video"})).not.toThrow();expect(()=>validateSubmission({...draftFixture,metadata:[{...language(),category_id:null}],playback_url:"https://player.host.com/video"})).toThrow();});
+it("validates editable metadata and URLs",()=>expect(saveDraftSchema.safeParse({id:draftFixture.id,version:1,metadata:[language()],playback_url:"https://player.host.com/video",thumbnail_url:""}).success).toBe(true));
+it("rejects browser-supplied file metadata and caps generation locale count",()=>{expect(prepareInputSchema.safeParse({fileId:1042,page:1,filename:"fake"}).success).toBe(false);expect(prepareInputSchema.safeParse({fileId:1042,page:1,locales:Array(11).fill("en")}).success).toBe(false);});
+it("processes sequentially and preserves earlier success after a partial failure",async()=>{let active=0;const completed:number[]=[];await runSequential([1,2,3],async n=>{active++;expect(active).toBe(1);await Promise.resolve();if(n!==2)completed.push(n);active--;return {};},()=>{});expect(completed).toEqual([1,3]);});
+it("stops the batch on uncertain or terminal outcomes",async()=>{const seen:number[]=[];await runSequential([1,2,3],async n=>{seen.push(n);return {stopBatch:n===2};},()=>{});expect(seen).toEqual([1,2]);});
+it("limits batches to ten files",async()=>await expect(runSequential(Array(11).fill(1),async()=>({}),()=>{})).rejects.toThrow("10"));

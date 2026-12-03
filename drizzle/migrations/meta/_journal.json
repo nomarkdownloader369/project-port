@@ -36,6 +36,13 @@
       "when": 1796233403301,
       "tag": "0004_video_preparation_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796311547754,
+      "tag": "0005_preparation_atomic_claim",
+      "breakpoints": true
     }
   ]
 }

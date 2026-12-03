@@ -22,7 +22,8 @@ export const draftSchema = z.object({ id: z.string().uuid(), cloudfam_file_id: z
   original_filename: z.string(), metadata: metadataSchema, primary_language: z.literal("en"), thumbnail_url: z.string().nullable(),
   playback_url: z.string().nullable(), verified_quality: z.enum(["1080p", "2K", "4K"]).nullable(), video_id: z.string().uuid().nullable(),
   prepared_by: z.string().uuid(), status: z.enum(["processing", "ready", "error", "submitted"]), error: z.string().nullable(),
-  created_at: z.string(), updated_at: z.string(), version: z.number().int().positive(), attempt_token: z.string().uuid().nullable(), last_attempt_at: z.string().nullable(), source_metadata: z.unknown(),
+  created_at: z.string(), updated_at: z.string(), version: z.number().int().positive(), attempt_token: z.string().uuid().nullable(), last_attempt_at: z.string().nullable(),
+  source_metadata: z.object({ id: z.number(), original_filename: z.string(), file_size_bytes: z.number(), uploaded_at: z.string(), status: z.string(), page: z.number().int().positive().default(1) }),
 });
 export type PreparationDraft = z.infer<typeof draftSchema>;
 export function mergeMissing(existing: LanguageMetadata[], incoming: LanguageMetadata[]) {

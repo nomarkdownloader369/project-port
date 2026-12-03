@@ -277,6 +277,7 @@ export type Database = {
     }
     Functions: {
       approve_videos: { Args: { _video_ids: string[] }; Returns: number }
+      claim_video_preparation: { Args: { _payload: Json }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
