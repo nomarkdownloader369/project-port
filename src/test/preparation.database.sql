@@ -1,0 +1,54 @@
+-- Rollback-only database authorization and persistence checks.
+DO $test$
+DECLARE u uuid; d jsonb; d2 jsonb; vid uuid; blocked boolean; fid bigint:=9000000000001; meta jsonb := '[{"locale":"en","title":"Test archive","description":"Metadata only","category_id":"JAV","category_label":"JAV","tags":[],"status":"generated"},{"locale":"ar","title":"ملف اختبار","description":"بيانات فقط","category_id":"JAV","category_label":"JAV","tags":[],"status":"generated"}]';
+BEGIN
+ BEGIN
+  SELECT user_id INTO u FROM public.user_roles WHERE role='admin' LIMIT 1;
+  IF u IS NULL THEN RAISE EXCEPTION 'Administrator required for test'; END IF;
+  PERFORM set_config('request.jwt.claims',json_build_object('sub',u,'role','authenticated')::text,true);
+  SET LOCAL ROLE authenticated;
+  d:=public.claim_video_preparation(jsonb_build_object('file_id',fid,'filename','test.mp4','source',jsonb_build_object('id',fid,'original_filename','test.mp4','file_size_bytes',1,'uploaded_at','2026-12-02','status','active')))->'draft';
+  d2:=public.claim_video_preparation(jsonb_build_object('file_id',fid,'filename','test.mp4','confirmed',false));
+  IF (d2->>'claimed')::boolean OR d2->'draft'->>'id'<>d->>'id' THEN RAISE EXCEPTION 'Duplicate claim allowed'; END IF;
+  blocked:=false;
+  BEGIN UPDATE public.video_preparation_drafts SET status='ready' WHERE id=(d->>'id')::uuid; blocked:=NOT FOUND; EXCEPTION WHEN insufficient_privilege THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Direct draft write allowed'; END IF;
+  d:=public.manage_video_preparation('finish',jsonb_build_object('id',d->>'id','token',d->>'attempt_token','metadata',meta));
+  d:=public.manage_video_preparation('save',jsonb_build_object('id',d->>'id','version',(d->>'version')::integer,'metadata',jsonb_set(meta,'{0,title}','"Manual archive"'),'playback_url','https://player.host.com/video','thumbnail_url',''));
+  IF d->'metadata'->0->>'title'<>'Manual archive' THEN RAISE EXCEPTION 'Edit not saved'; END IF;
+  blocked:=false;
+  BEGIN PERFORM public.manage_video_preparation('save',jsonb_build_object('id',d->>'id','version',1,'metadata',meta)); EXCEPTION WHEN OTHERS THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Stale save permitted'; END IF;
+  blocked:=false;
+  BEGIN PERFORM public.manage_video_preparation('save',jsonb_build_object('id',d->>'id','version',(d->>'version')::integer,'metadata',jsonb_build_array(meta->0),'playback_url','https://player.host.com/video')); EXCEPTION WHEN OTHERS THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Translation deletion permitted'; END IF;
+  blocked:=false;
+  BEGIN PERFORM public.manage_video_preparation('save',jsonb_build_object('id',d->>'id','version',(d->>'version')::integer,'metadata',meta,'playback_url','https://127.0.0.1/video')); EXCEPTION WHEN OTHERS THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Unsafe playback allowed'; END IF;
+  d:=public.manage_video_preparation('submit',jsonb_build_object('id',d->>'id','version',(d->>'version')::integer)); vid:=(d->>'video_id')::uuid;
+  d2:=public.manage_video_preparation('submit',jsonb_build_object('id',d->>'id','version',1));
+  IF d2->>'video_id'<>vid::text THEN RAISE EXCEPTION 'Duplicate submission'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.videos WHERE id=vid AND status='pending' AND quality::text='Unknown' AND approved_at IS NULL AND approved_by IS NULL) THEN RAISE EXCEPTION 'Pending/unknown/approval invariant failed'; END IF;
+  RESET ROLE;
+  DELETE FROM public.user_roles WHERE user_id=u AND role='admin';
+  INSERT INTO public.user_roles(user_id,role) VALUES(u,'moderator') ON CONFLICT DO NOTHING;
+  SET LOCAL ROLE authenticated;
+  IF EXISTS(SELECT 1 FROM public.video_preparation_drafts) THEN RAISE EXCEPTION 'Moderator read private draft'; END IF;
+  blocked:=false;
+  BEGIN PERFORM public.manage_video_preparation('submit',jsonb_build_object('id',d->>'id','version',1)); EXCEPTION WHEN insufficient_privilege THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Moderator preparation permitted'; END IF;
+  RESET ROLE;
+  SET LOCAL ROLE anon;
+  blocked:=false;
+  BEGIN PERFORM public.manage_video_preparation('submit','{}'); EXCEPTION WHEN insufficient_privilege THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Anonymous preparation permitted'; END IF;
+  RESET ROLE;
+  SET LOCAL ROLE service_role;
+  blocked:=false;
+  BEGIN PERFORM public.manage_video_preparation('submit','{}'); EXCEPTION WHEN insufficient_privilege THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Background preparation permitted'; END IF;
+  RESET ROLE;
+  RAISE EXCEPTION 'PREPARATION_TESTS_PASSED_ROLLBACK' USING ERRCODE='P0002';
+ EXCEPTION WHEN no_data_found THEN IF SQLERRM<>'PREPARATION_TESTS_PASSED_ROLLBACK' THEN RAISE; END IF;
+ END;
+END $test$;

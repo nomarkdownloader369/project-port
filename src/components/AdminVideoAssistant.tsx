@@ -5,12 +5,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useServerFn } from "@tanstack/react-start";
 import { listCloudFamFiles, testCloudFamConnection } from "@/lib/cloudfam.functions";
 import type { CloudFamFiles } from "@/lib/cloudfam";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listPreparationDrafts, prepareCloudFamFile, savePreparationDraft, submitPreparationDraft } from "@/lib/preparation.functions";
 import { runSequential } from "@/lib/preparation";
 import { PreparationDraftEditor } from "./PreparationDraftEditor";
 
 export function AdminVideoAssistant({ onBack }: { onBack: () => void }) {
+  const queryClient = useQueryClient();
   const [loaded, setLoaded] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
@@ -117,7 +118,7 @@ export function AdminVideoAssistant({ onBack }: { onBack: () => void }) {
       {drafts.error && <p role="alert" className="text-sm text-destructive">{drafts.error.message}</p>}
       {drafts.data?.drafts.length === 0 && <p className="text-xs text-subtle">No saved drafts.</p>}
       {drafts.data?.drafts.map(draft => <div key={draft.id} className="min-w-0 border-b border-border pb-3"><Button variant="ghost" className="h-auto w-full justify-between whitespace-normal text-left" disabled={preparing} onClick={() => setOpenDraft(openDraft === draft.id ? null : draft.id)}><span className="min-w-0 break-all">{draft.original_filename}</span><span className="shrink-0 text-xs text-subtle">{draft.status}</span></Button>
-        {openDraft === draft.id && <PreparationDraftEditor key={`${draft.id}-${draft.version}`} draft={draft} busy={preparing} onSave={async edit => { setPreparing(true); try { await saveDraft({ data: { id: draft.id, version: draft.version, ...edit } }); await drafts.refetch(); } finally { setPreparing(false); } }} onSubmit={async () => { setPreparing(true); try { await submitDraft({ data: { id: draft.id, version: draft.version } }); await drafts.refetch(); setNotice("Submitted for review. Individual administrator approval is still required."); } finally { setPreparing(false); } }} onRegenerate={async locales => { setPreparing(true); try { const response = await prepareFile({ data: { fileId: draft.cloudfam_file_id, page: draft.source_metadata.page, locales, confirmed: true } }); await drafts.refetch(); if (!response.ok) throw new Error(response.error); setNotice(response.existing ? "Existing translations preserved. No missing languages were generated." : "Missing metadata saved. Existing translations preserved."); } finally { setPreparing(false); } }} />}
+        {openDraft === draft.id && <PreparationDraftEditor key={`${draft.id}-${draft.version}`} draft={draft} busy={preparing} onSave={async edit => { setPreparing(true); try { await saveDraft({ data: { id: draft.id, version: draft.version, ...edit } }); await drafts.refetch(); } finally { setPreparing(false); } }} onSubmit={async () => { setPreparing(true); try { await submitDraft({ data: { id: draft.id, version: draft.version } }); await drafts.refetch(); await Promise.all([queryClient.invalidateQueries({ queryKey: ["admin-videos"] }), queryClient.invalidateQueries({ queryKey: ["my-videos"] })]); setNotice("Submitted for review. Individual administrator approval is still required."); } finally { setPreparing(false); } }} onRegenerate={async locales => { setPreparing(true); try { const response = await prepareFile({ data: { fileId: draft.cloudfam_file_id, page: draft.source_metadata.page, locales, confirmed: true } }); await drafts.refetch(); if (!response.ok) throw new Error(response.error); setNotice(response.existing ? "Existing translations preserved. No missing languages were generated." : "Missing metadata saved. Existing translations preserved."); } finally { setPreparing(false); } }} />}
       </div>)}
       {drafts.data && drafts.data.total > 20 && <nav aria-label="Draft pagination" className="flex items-center justify-between gap-2"><Button variant="outline" size="sm" disabled={preparing || draftPage <= 1} onClick={() => setDraftPage(p => p - 1)}>Previous drafts</Button><span className="text-xs text-subtle">{draftPage}</span><Button variant="outline" size="sm" disabled={preparing || draftPage * 20 >= drafts.data.total} onClick={() => setDraftPage(p => p + 1)}>Next drafts</Button></nav>}
     </section>

@@ -17,7 +17,8 @@ export function PreparationDraftEditor({ draft, busy, onSave, onSubmit, onRegene
   const [error, setError] = useState(""); const [confirm, setConfirm] = useState(false);
   const [generationLocales, setGenerationLocales] = useState("en, ar");
   const entry = metadata.find(e => e.locale === locale);
-  const locked = busy || draft.status === "processing" || !!draft.video_id;
+  const processingFresh = draft.status === "processing" && !!draft.last_attempt_at && Date.now() - new Date(draft.last_attempt_at).getTime() < 15 * 60 * 1000;
+  const locked = busy || processingFresh || !!draft.video_id;
   const dirty = JSON.stringify(metadata) !== JSON.stringify(draft.metadata) || playback !== (draft.playback_url ?? "") || thumbnail !== (draft.thumbnail_url ?? "");
   function edit(patch: Partial<LanguageMetadata>) { setMetadata(old => old.map(e => e.locale === locale ? { ...e, ...patch, status: "edited" } : e)); }
   function add() {
