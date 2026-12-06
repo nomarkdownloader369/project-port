@@ -32,7 +32,7 @@ export const prepareCloudFamFile = createServerFn({ method: "POST" }).middleware
   .inputValidator((input: unknown) => prepareInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await administrator(context.supabase, context.userId);
-    const { readCloudFamFiles } = await import("./cloudfam.server");
+    const { readCloudFamFiles, readCloudFamPlayback } = await import("./cloudfam.server");
     // The page is only a lookup hint; all metadata is re-fetched on the server.
     const files = await readCloudFamFiles(data.page, 20);
     if (!files.ok) return { ok: false as const, error: files.error, stopBatch: false };
@@ -56,7 +56,14 @@ export const prepareCloudFamFile = createServerFn({ method: "POST" }).middleware
     const { generatePreparationMetadata, preparationFailure } = await import("./ai-gateway.server");
     try {
       const metadata = await generatePreparationMetadata(file, missing);
-      const saved = await action(context.supabase, "finish", { id: draft.id, token: draft.attempt_token, metadata });
+      let saved = await action(context.supabase, "finish", { id: draft.id, token: draft.attempt_token, metadata });
+      // Optional discovery cannot discard successful AI metadata or replace admin URLs.
+      if (!saved.playback_url) {
+        try {
+          const playback = await readCloudFamPlayback(file);
+          if (playback) saved = await action(context.supabase, "save", { id: saved.id, version: saved.version, metadata: saved.metadata, playback_url: playback, thumbnail_url: saved.thumbnail_url ?? "" });
+        } catch { /* Metadata remains durably saved if optional player discovery fails. */ }
+      }
       return { ok: true as const, draft: saved, existing: false };
     } catch (error) {
       const failure = preparationFailure(error);

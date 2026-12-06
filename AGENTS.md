@@ -30,7 +30,7 @@
 
 - Keep AI Studio browser-only inside the existing admin dashboard, mounted only after the existing role lookup confirms admin; moderators retain moderation without Studio access.
 - Compose AI Chat with AI Elements and temporary component-local messages; no model calls or persistence are connected until requested.
-- Keep CloudFam access in admin-checked authenticated server functions using a server-only fixed GET /files client and CLOUDFAM_API_KEY; return validated file metadata only, never provider errors or credentials, and keep listing read-only so it cannot mutate files or publish videos.
+- Keep CloudFam access in admin-checked authenticated server functions using server-only fixed GET /files, /file/info, and /video/info calls with CLOUDFAM_API_KEY; validate identity before player discovery and return no provider errors or credentials, so read-only preparation cannot mutate files or publish videos.
 - Keep Monitoring settings and check feedback component-local inside AI Studio; disconnected checks never alter video visibility or deletion state, preventing preview controls from performing real actions.
 - Keep Automation state and history component-local inside AI Studio; visibility-mode enabling requires confirmation and preview checks only log blocked execution, so no scheduling or content mutations occur.
 

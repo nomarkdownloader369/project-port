@@ -18,7 +18,7 @@ describe("Video Assistant read-only listing and secure preparation", () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     render(<AdminVideoAssistant onBack={() => {}} />);
-    const prepare = screen.getByRole("button", { name: "Prepare Selected Videos" });
+    const prepare = screen.getByRole("button", { name: "AI AUTO PREPARE SELECTED" });
     expect(prepare).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Load Videos" }));
     await screen.findByText("project_archive.zip");
@@ -29,7 +29,7 @@ describe("Video Assistant read-only listing and secure preparation", () => {
     expect(prepare).toBeEnabled();
     fireEvent.click(prepare);
     await waitFor(() => expect(calls.prepare).toHaveBeenCalledWith({data:{fileId:1042,page:1,locales:["en","ar"],confirmed:false}}));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("nothing was published"));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Nothing was published"));
     expect(fetch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all files on this page" }));
     expect(prepare).toBeDisabled();
@@ -37,7 +37,7 @@ describe("Video Assistant read-only listing and secure preparation", () => {
   it("handles empty results and does not offer preparation",async()=>{
     calls.list.mockResolvedValue({ok:true,files:{data:[],pagination:{total:0,page:1,limit:20,total_pages:0}}});
     render(<AdminVideoAssistant onBack={()=>{}} />);fireEvent.click(screen.getByRole("button",{name:"Load Videos"}));
-    await screen.findByText("No CloudFam files found");expect(screen.getByRole("button",{name:"Prepare Selected Videos"})).toBeDisabled();
+    await screen.findByText("No CloudFam files found");expect(screen.getByRole("button",{name:"AI AUTO PREPARE SELECTED"})).toBeDisabled();
     expect(screen.getByRole("button",{name:"Next"})).toBeDisabled();
   });
   it("paginates through the server action and clears page selections",async()=>{
@@ -45,7 +45,7 @@ describe("Video Assistant read-only listing and secure preparation", () => {
     calls.list.mockResolvedValueOnce({ok:true,files}).mockResolvedValueOnce({ok:true,files:{...files,data:[],pagination:{...files.pagination,page:2}}});
     render(<AdminVideoAssistant onBack={()=>{}} />);fireEvent.click(screen.getByRole("button",{name:"Load Videos"}));await screen.findByText("first.mp4");
     fireEvent.click(screen.getByRole("checkbox",{name:"Select first.mp4"}));fireEvent.click(screen.getByRole("button",{name:"Next"}));
-    await screen.findByText("Page 2 of 2");expect(calls.list).toHaveBeenLastCalledWith({data:{page:2,limit:20}});expect(screen.getByRole("button",{name:"Prepare Selected Videos"})).toBeDisabled();
+    await screen.findByText("Page 2 of 2");expect(calls.list).toHaveBeenLastCalledWith({data:{page:2,limit:20}});expect(screen.getByRole("button",{name:"AI AUTO PREPARE SELECTED"})).toBeDisabled();
   });
   it("shows connection failures and supports retry",async()=>{
     calls.test.mockResolvedValue({ok:false,message:"CloudFam rejected the API key or its permissions."});
